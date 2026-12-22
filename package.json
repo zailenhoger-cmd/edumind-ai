@@ -1,0 +1,1 @@
+{"name":"edumind-ai","private":true,"type":"module","engines":{"node":">=20"},"dependencies":{"google-auth-library":"^10.0.0"}}

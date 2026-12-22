@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>EduMind AI</title>
-<meta name="claude:search" content="EduMind AI is a light blue study platform for students with an AI tutor, PDF reader, quizzes, planner, goals, focus timer, concept animator and free skill courses.">
+<meta name="description" content="EduMind AI is a light blue study platform for students with an AI tutor, PDF reader, quizzes, planner, goals, focus timer, concept animator and free skill courses.">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:#f3f5f8;--panel:#fff;--line:#d8dee8;--ink:#14213d;--mute:#5b677a;--hot:#1d5fd6;--cool:#1d5fd6;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
@@ -26,6 +26,8 @@ canvas{width:100%;background:#132038;border-radius:14px;border:1px solid var(--l
 .banner{display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(120deg,#7c3aed,#2563eb);color:#fff;border-radius:22px;padding:24px}.banner svg{width:220px;height:110px;stroke:none;max-width:40%}.g3{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin:12px 0}.stat,.tool{display:flex;gap:14px;align-items:center;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:6px 0;box-shadow:0 2px 8px #1e1b4b14}.stat strong{display:block;font:800 26px Archivo,sans-serif}.ic{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;flex:none}.tool em{margin-left:auto}.ch{width:100%;height:auto;stroke:none}.ch text{fill:var(--mute);font-size:13px;text-anchor:middle}
 @media(max-width:700px){nav{min-height:0;border:0}.banner>svg{display:none}}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.tile{display:flex;flex-direction:column;align-items:center;text-align:center;padding:14px;border-radius:16px;background:linear-gradient(135deg,#7c3aed1f,#2563eb1f);overflow-wrap:anywhere}.tile span{font-size:32px}.tile strong{font:800 20px Archivo,sans-serif}.lim{border-left:5px solid #f59e0b;background:#f59e0b1f;border-radius:8px;padding:8px 12px;margin:6px 0}.ask{margin:14px 0;padding:18px;border-radius:16px;background:linear-gradient(90deg,#7c3aed,#2563eb);color:#fff;font-weight:600;font-size:18px}
+img,canvas,video{max-width:100%}.row{flex-wrap:wrap}main,section,.box{min-width:0;overflow-wrap:anywhere}
+@media(min-width:701px) and (max-width:1024px){main{padding-inline:16px}}
 </style></head><body><div class="app">
 <nav><b>EduMind AI</b></nav>
 <main>
@@ -49,6 +51,21 @@ canvas{width:100%;background:#132038;border-radius:14px;border:1px solid var(--l
 
 <section id="focus"><h1>Focus mode</h1><div class="stats"><div><strong id="clock">25:00</strong>one focus session</div></div><div class="row"><button class="go" id="fBtn">Start timer</button></div><div class="box">To block distracting websites, install the EduMind Blocker extension (downloaded separately from the chat). It works in Chrome, Edge and Brave on a computer. It can’t block phone apps: use Digital Wellbeing on Android or Screen Time on iPhone.</div></section>
 </main></div>
+<script>
+// Talks only to this site's own backend. The API key never reaches the browser.
+window.EduAI=(()=>{
+async function call(input,{onText,json}={}){
+const messages=typeof input==='string'?[{role:'user',content:input}]:input;
+const r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,json:!!json})});
+if(!r.ok){const e=await r.json().catch(()=>({}));throw Object.assign(new Error(e.error||'The AI service is unavailable.'),{code:r.status===429?'rate_limited':'error'})}
+const rd=r.body.getReader(),dec=new TextDecoder();let text='';
+for(;;){const{done,value}=await rd.read();if(done)break;text+=dec.decode(value,{stream:true});onText?.({text})}
+if(!text)throw new Error('The AI returned an empty reply.');
+return{text}}
+const s=(input,o)=>call(input,o);
+s.json=async p=>JSON.parse((await call(p,{json:true})).text.replace(/^\s*```(json)?|```\s*$/g,''));
+return s})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script>
@@ -77,8 +94,8 @@ function show(k){if(!tabs[k])k='dashboard';document.querySelectorAll('section').
 for(const k in tabs){const b=el('button',tabs[k]);b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true">'+(IC[k]||IC.book)+'</svg>');b.dataset.k=k;b.onclick=()=>{location.hash=k;show(k)};document.querySelector('nav').append(b)}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.go;show(b.dataset.go)});
 onhashchange=()=>show(location.hash.slice(1));
-const AI=window.claude?claude.use('sample'):Promise.resolve(null);
-async function run(btn,out,fn){btn.disabled=true;const old=btn.textContent;btn.textContent='Working…';try{const s=await AI;if(!s)throw{message:'AI isn’t available in this view. Open the published page while signed in to Claude.'};await fn(s)}catch(e){out.append(el('div',e.code==='rate_limited'?'Too many requests. Wait a minute and try again.':'Couldn’t finish: '+(e.message||'try again'),'box'))}btn.disabled=false;btn.textContent=old}
+const AI=Promise.resolve(window.EduAI);
+async function run(btn,out,fn){btn.disabled=true;const old=btn.textContent;btn.textContent='Working…';try{const s=await AI;if(!s)throw{message:'AI isn’t available. Reload the page.'};await fn(s)}catch(e){out.append(el('div',e.code==='rate_limited'?'Too many requests. Wait a minute and try again.':'Couldn’t finish: '+(e.message||'try again'),'box'))}btn.disabled=false;btn.textContent=old}
 const stream=(s,p,out)=>s(p+'\nReply in plain text without markdown symbols.',{onText:({text})=>out.textContent=text});
 $('qBtn').onclick=()=>{const v=$('qIn').value.trim(),o=$('qOut');if(!v)return $('qIn').focus();o.replaceChildren();run($('qBtn'),o,async s=>{const q=await s.json('Write '+$('qN').value+' '+$('qLv').value+' multiple-choice questions on the following. Reply only JSON: [{"q":"","options":["","","",""],"answer":0,"why":""}]\n'+v);
 q.forEach(x=>{const d=el('div',null,'box q');d.append(el('h3',x.q));const bs=x.options.map((t,i)=>{const b=el('button',t);b.onclick=()=>{bs.forEach(z=>z.disabled=true);bs[x.answer].className='y';if(i!==x.answer)b.className='n';else{S.quiz++;save()}d.append(el('p',x.why))};return b});d.append(...bs);o.append(d)})})};
@@ -201,9 +218,11 @@ const note=(after,t)=>{let n=after.nextElementSibling;if(!n?.classList.contains(
 let d=null,cur=null,denied=false;
 const TIP='Use your device’s voice typing instead: click in the box, then press Windows key + H on Windows, or tap the mic on your phone keyboard.';
 const idle=()=>{if(cur)cur.b.textContent='🎤'};
-(window.claude?claude.use('dictation'):Promise.resolve(null)).then(x=>{if(!x)return;
-x.onFinal(({text})=>{if(!cur||cur.i.disabled)return;cur.i.value=(cur.i.value+' '+text).trim();cur.i.dispatchEvent(new Event('change'))});
-x.onState(({state})=>{if(state==='idle')idle();else if(cur)cur.b.textContent='⏹'});d=x}).catch(()=>{});
+if(SR){const m=new SR();let fin=()=>{},st=()=>{};m.lang=navigator.language||'en-US';m.continuous=true;
+m.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)fin({text:e.results[i][0].transcript})};
+m.onstart=()=>st({state:'listening'});m.onend=()=>st({state:'idle'});m.onerror=e=>{if(e.error==='not-allowed'){denied=true;if(cur)note(cur.b,'Microphone access was declined. '+TIP)}};
+d={start:async()=>m.start(),stop:()=>m.stop()};fin=({text})=>{if(!cur||cur.i.disabled)return;cur.i.value=(cur.i.value+' '+text).trim();cur.i.dispatchEvent(new Event('change'))};
+st=({state})=>{if(state==='idle')idle();else if(cur)cur.b.textContent='⏹'}}
 function mics(){document.querySelectorAll('main textarea:not([data-mic]),main input[type=text]:not([data-mic]):not(#nm)').forEach(i=>{i.dataset.mic=1;const b=el('button','🎤');b.type='button';b.title='Speak instead of typing';b.setAttribute('aria-label',b.title);
 b.onclick=()=>{if(i.disabled)return;if(b.textContent==='⏹'){d.stop();return}i.focus();if(!d||denied)return note(b,(denied?'Microphone access was declined. ':'Built-in voice input isn’t available in this view. ')+TIP);
 if(cur&&cur.b.textContent==='⏹'){d.stop();return note(b,'Stopped the other microphone. Press again to speak here.')}
@@ -217,21 +236,30 @@ for(const k in src){const b=el('button','🔊 Listen / stop');b.onclick=()=>{if(
 (t.match(/[^.!?\n]{1,180}[.!?\n]*/g)||[t]).forEach(x=>{const u=new SpeechSynthesisUtterance(x);u.lang=navigator.language||'en-US';TTS.speak(u)})};$(k).querySelector('h1').after(b)}
 addEventListener('hashchange',()=>TTS?.cancel());
 })();
-</script><script>
-(()=>{
-const tag=el('div','Checking your sign-in…','box');document.querySelector('main').prepend(tag);
-const OUT='Progress is saved on this device only. To sync it, sign in to Claude with an account that has access, then reload.';
-const local=save,plain=x=>x&&typeof x==='object'&&!Array.isArray(x);
-const merge=(to,from)=>{for(const k in from){const v=from[k];if(Array.isArray(v)&&Array.isArray(to[k]))to[k].splice(0,Infinity,...v);else if(plain(v)&&plain(to[k]))merge(to[k],v);else to[k]=v}};
-function reset(){[S.goals,S.days,X.asked,X.done,S.bg.log,S.bg.asked,S.bg.saved].forEach(a=>a.length=0);S.focus=S.quiz=X.pts=0;X.mystery=S.bg.daily=null;for(const k of ['name','ns','na','fm'])delete S[k]}
-function refresh(){document.documentElement.dataset.theme=S.theme||'';$('nm').value=S.name||'';draw();lvl()}
-async function start(){if(!window.claude)throw 0;const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);const id=db&&user&&await user.id();if(!id)throw 0;
-const ref=db.doc('data/users/'+id+'/progress'),snap=await ref.get();
-if(S.owner&&S.owner!==id){reset();$('xOut').replaceChildren()}
-if(snap.exists)merge(S,JSON.parse(snap.data().json));S.owner=id;
-let timer,chain=Promise.resolve();const me=await user.me(),who=me?.name?'Signed in as '+me.name:'Signed in';
-const push=()=>{clearTimeout(timer);timer=setTimeout(()=>{chain=chain.then(()=>ref.set({json:JSON.stringify(S)})).then(()=>tag.textContent=who+'. Progress saved to your account.').catch(()=>tag.textContent=who+'. The latest change couldn’t be saved online. It is still on this device.')},1200)};
-save=function(){local();push()};refresh();tag.textContent=who+'. Your progress is private to your account.';save()}
-start().catch(()=>tag.textContent=OUT);
+</script><div id="gate" role="dialog" aria-modal="true" aria-label="Sign in"><div class="box"><h1>EduMind AI</h1><p id="gMsg">Checking your sign-in…</p><div id="gBtn"></div></div></div>
+<style>#gate{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:linear-gradient(160deg,#e0f2fe,#bae6fd);color:#0f2a43;text-align:center}#gate .box{background:#fff;color:#0f2a43;max-width:360px;width:100%}#gate h1{color:#0f2a43}#gBtn{display:flex;justify-content:center}#gate[hidden]{display:none}#acct{display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}</style>
+<script>
+(async()=>{
+const gate=document.getElementById('gate'),msg=document.getElementById('gMsg'),app=document.querySelector('.app');
+app.inert=true;
+const api=async(method,body)=>{const r=await fetch('/api/auth',{method,headers:{'Content-Type':'application/json'},body:body&&JSON.stringify(body)}),j=await r.json();if(!r.ok)throw new Error(j.error);return j};
+try{
+const{clientId,user}=await api('GET');
+if(user){
+// Each Google account gets its own saved progress on this device.
+let prev=null;try{prev=localStorage.getItem('sfu');if(prev!==user.sub){const mine=localStorage.getItem('sf:'+user.sub),cur=localStorage.getItem('sf');if(prev)localStorage.setItem('sf:'+prev,cur||'{}');if(mine)localStorage.setItem('sf',mine);else if(prev)localStorage.removeItem('sf');localStorage.setItem('sfu',user.sub);location.reload();return}}catch(e){}
+const bar=document.createElement('div');bar.id='acct';
+const who=document.createElement('span');who.textContent='👤 '+(user.name||user.email);
+const out=document.createElement('button');out.textContent='Sign out';out.onclick=async()=>{await api('DELETE');window.google?.accounts.id.disableAutoSelect();location.reload()};
+bar.append(who,out);document.querySelector('main').prepend(bar);
+gate.hidden=true;app.inert=false;return}
+msg.textContent='Sign up or log in with your Google account to continue.';
+const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';
+s.onerror=()=>msg.textContent='Google sign-in couldn’t load. Check your connection and reload.';
+s.onload=()=>{google.accounts.id.initialize({client_id:clientId,callback:async({credential})=>{try{await api('POST',{credential});location.reload()}catch(e){msg.textContent=e.message}}});
+google.accounts.id.renderButton(document.getElementById('gBtn'),{theme:'outline',size:'large',text:'continue_with',width:260})};
+document.head.append(s);
+}catch(e){msg.textContent=e.message||'Sign-in is unavailable. Reload to try again.'}
 })();
-</script></body></html>
+</script>
+</body></html>
